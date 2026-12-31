@@ -1,0 +1,462 @@
+name: ci
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+
+# A newer push to the same branch or pull request replaces the run before it:
+# it contains that commit, so the older run only spends minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Which examples this run has to test (scripts/changed-examples.mjs). If it
+  # cannot tell, every job runs.
+  changed:
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.pick.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: node scripts/check-public.mjs
+      - run: node --test scripts/changed-examples.test.mjs
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/changed-examples.mjs
+
+  node-express:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'node-express')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - run: npm install
+        working-directory: node-express
+      - run: node --check server.js
+        working-directory: node-express
+      - run: node --test verification.test.mjs completeness.test.mjs account-checks.test.mjs age.test.mjs verification-messages.test.mjs
+        working-directory: conformance
+      - name: Offline presentation smoke test
+        run: npm run smoke
+        working-directory: node-express
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs node-express
+
+  verifier-sidecar:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'verifier-sidecar')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm install
+        working-directory: verifier-sidecar
+      - run: node --check server.js
+        working-directory: verifier-sidecar
+      - name: Offline sidecar smoke test
+        run: npm run smoke
+        working-directory: verifier-sidecar
+
+  nextjs-authjs:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'nextjs-authjs')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - run: npm install
+        working-directory: nextjs-authjs
+      - run: npm run typecheck
+        working-directory: nextjs-authjs
+      - run: npm test
+        working-directory: nextjs-authjs
+      - run: npm run build
+        working-directory: nextjs-authjs
+        env:
+          AUTH_SECRET: ci-only-secret
+          ULTIDEM_CLIENT_ID: ci
+          ULTIDEM_CLIENT_SECRET: ci
+      # instrumentation.ts evaluates lib/ultidem/config.ts at server start, so
+      # an origin Ultidem would mint no pseudonym for kills the process instead
+      # of failing at the first sign-in.
+      - name: Refuses to start on a non-https, non-loopback origin
+        working-directory: nextjs-authjs
+        env:
+          AUTH_SECRET: ci-only-secret
+          ULTIDEM_CLIENT_ID: ci
+          ULTIDEM_CLIENT_SECRET: ci
+          ULTIDEM_APP_ORIGIN: http://app.example.com
+        run: |
+          set +e
+          timeout 120 npx next start -p 4002 2>startup.err
+          code=$?
+          set -e
+          cat startup.err
+          if [ "$code" = 0 ] || [ "$code" = 124 ]; then
+            echo "expected startup to fail for http://app.example.com (exit $code)" >&2
+            exit 1
+          fi
+          if ! grep -q "http is accepted only for loopback and .onion" startup.err; then
+            echo "startup failed, but not on the canonical-origin rule" >&2
+            exit 1
+          fi
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs nextjs-authjs
+
+  spa-vanilla-pkce:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'spa-vanilla-pkce')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - run: npm install
+        working-directory: spa-vanilla-pkce
+      - run: node --check server.js && node --check public/app.js
+        working-directory: spa-vanilla-pkce
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs spa-vanilla-pkce
+
+  react-spa:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'react-spa')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - run: npm install
+        working-directory: react-spa
+      - run: npm run build
+        working-directory: react-spa
+      - run: node --check server.js
+        working-directory: react-spa
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs react-spa
+
+  tor-onion:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'tor-onion')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - run: npm install
+        working-directory: tor-onion
+      - run: node --check server.js
+        working-directory: tor-onion
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs tor-onion
+
+  python-flask:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'python-flask')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: python-flask } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile app.py ultidem_verify.py
+      # ultidem_verify.py is byte-identical in all three Python examples (the
+      # shared-copies job enforces that), so one suite covers them all.
+      - run: python -m unittest -v test_ultidem_verify
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs python-flask
+
+  java-spring-boot:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'java-spring-boot')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: java-spring-boot } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: maven, cache-dependency-path: java-spring-boot/pom.xml }
+      # `clean` on purpose: Maven does not track deletions, so a stale target/
+      # can keep a removed class on the classpath. Tests run (no -DskipTests).
+      - run: ./mvnw -q -B clean package
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs java-spring-boot
+
+  go-stdlib:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'go-stdlib')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: go-stdlib } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: "1.27", cache-dependency-path: go-stdlib/go.sum }
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test ./...
+      # Build first so the round-trip's startup wait is not a compile.
+      - run: go build -o go-stdlib .
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs go-stdlib
+
+  curl-walkthrough:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'curl-walkthrough')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: bash -n curl-walkthrough/walkthrough.sh
+      - run: shellcheck curl-walkthrough/walkthrough.sh
+      - run: bash -n m2m-client-credentials/m2m.sh
+      - run: shellcheck m2m-client-credentials/m2m.sh
+      - run: bash -n scripts/check-shared-copies.sh
+      - run: shellcheck scripts/check-shared-copies.sh
+
+  # A few helper files exist as byte-identical copies so every example stays
+  # self-contained. Copies drift; this fails when they do.
+  shared-copies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: bash scripts/check-shared-copies.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: node --test conformance/buttons.test.mjs
+
+  python-django:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'python-django')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: python-django } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+        env: { ULTIDEM_CLIENT_ID: ci, ULTIDEM_CLIENT_SECRET: ci, SESSION_SECRET: ci-test-only }
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs python-django
+
+  python-fastapi:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'python-fastapi')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: python-fastapi } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -c "import main"
+        env: { ULTIDEM_CLIENT_ID: ci, ULTIDEM_CLIENT_SECRET: ci, SESSION_SECRET: ci-test-only }
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs python-fastapi
+
+  ruby-rails:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'ruby-rails')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: ruby-rails } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with: { ruby-version: "3.4" }
+      - run: bundle install
+      - run: bundle exec ruby -e 'require_relative "config/environment"; puts "boot ok"'
+        env: { ULTIDEM_CLIENT_ID: ci, ULTIDEM_CLIENT_SECRET: ci, SESSION_SECRET: ci-test-only }
+      # config/initializers/ultidem.rb resolves the canonical origin during
+      # boot, so an APP_BASE_URL Ultidem would mint no pseudonym for aborts the
+      # boot instead of failing at the first sign-in.
+      - name: Refuses to boot on a non-https, non-loopback origin
+        env:
+          ULTIDEM_CLIENT_ID: ci
+          ULTIDEM_CLIENT_SECRET: ci
+          SESSION_SECRET: ci-test-only
+          APP_BASE_URL: http://app.example.com
+        run: |
+          set +e
+          bundle exec ruby -e 'require_relative "config/environment"; puts "boot ok"' 2>startup.err
+          code=$?
+          set -e
+          cat startup.err
+          if [ "$code" = 0 ]; then
+            echo "expected boot to fail for http://app.example.com" >&2
+            exit 1
+          fi
+          if ! grep -q "http is accepted only for loopback and .onion" startup.err; then
+            echo "boot failed, but not on the canonical-origin rule" >&2
+            exit 1
+          fi
+      - run: bundle exec ruby test/ultidem_presentation_verifier_test.rb
+      - run: bundle exec ruby test/one_sign_in_start_test.rb
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs ruby-rails
+
+  php-plain:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'php-plain')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: php-plain } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with: { php-version: "8.4" }
+      - run: composer install
+      - run: for f in *.php test/*.php; do php -l "$f"; done
+      - run: php test/lib_test.php
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs php-plain
+
+  dotnet-aspnetcore:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'dotnet-aspnetcore')) }}
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: dotnet-aspnetcore } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/verifier-sidecar
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: "10.0.x" }
+      - run: dotnet build -c Release
+      # The canonical-origin rule runs before the host is built, so a site on
+      # plain http anywhere but loopback/.onion must refuse to start rather
+      # than fail at its users' first sign-in.
+      - name: Refuses to start on a non-https, non-loopback origin
+        run: |
+          set +e
+          APP_BASE_URL=http://app.example.com timeout 120 dotnet run --no-build -c Release 2>startup.err
+          code=$?
+          set -e
+          cat startup.err
+          # 0 = it started (rule gone); 124 = timeout killed it, i.e. it also
+          # started. Only a fast non-zero exit means it refused.
+          if [ "$code" = 0 ] || [ "$code" = 124 ]; then
+            echo "expected startup to fail for http://app.example.com (exit $code)" >&2
+            exit 1
+          fi
+          # A non-zero exit alone proves nothing — a missing connection string,
+          # a port clash or a typo'd flag would pass it. Assert the rule that
+          # fired is THIS one.
+          if ! grep -q "http is accepted only for loopback and .onion" startup.err; then
+            echo "startup failed, but not on the canonical-origin rule" >&2
+            exit 1
+          fi
+      # The same end-to-end tests every example passes (conformance/run.mjs):
+      # redirect sign-in in a real browser against a stand-in IdP that signs
+      # ML-DSA-87 tokens (and bad ones it must refuse), and the extension's
+      # presentation sign-in with a test holder.
+      - name: Conformance suite
+        working-directory: conformance
+        run: node run.mjs dotnet-aspnetcore
+
+  resource-server:
+    needs: changed
+    if: ${{ !cancelled() && (needs.changed.result != 'success' || contains(fromJSON(needs.changed.outputs.jobs), 'resource-server')) }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.12" }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: "1.27", cache-dependency-path: resource-server/go/go.sum }
+      - run: cd resource-server/node && npm install && node --check server.js
+      - run: cd resource-server/python && pip install -r requirements.txt && python -m py_compile app.py
+      - run: cd resource-server/go && go build -o api . && go vet ./...
+      - run: npm install --prefix conformance && node conformance/resources.mjs

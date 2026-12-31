@@ -1,0 +1,40 @@
+{
+  "name": "ultidem-example-nextjs-authjs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sign in with One — Next.js + Auth.js (NextAuth v5) example (OAuth redirect + direct sign-in)",
+  "scripts": {
+    "dev": "next dev -p 4002",
+    "build": "next build",
+    "start": "next start -p 4002",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "dependencies": {
+    "@ultidem/sdk": "^1.0.1",
+    "next": "^16.5.3",
+    "next-auth": "^5.0.0-beta.29",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "author": "Ultidem LLC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ultidem/ultidem-oauth-examples.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ultidem/ultidem-oauth-examples/issues"
+  },
+  "homepage": "https://github.com/Ultidem/ultidem-oauth-examples#readme"
+}

@@ -1,0 +1,94 @@
+/*
+ * "Sign in with One" button, v1.
+ * Guidelines and a snippet generator: https://developer.ultidem.com/docs/sign-in-button
+ *
+ * Copy this file into your app and serve it yourself (please don't hotlink it).
+ * It needs no script, no font and no image: the One ring is drawn in CSS.
+ *
+ *   <a class="one-signin" href="/login">
+ *     <span class="one-signin__mark" aria-hidden="true"></span>Sign in with One
+ *   </a>
+ *
+ * Theme:  (default) light · one-signin--dark
+ * Shape:  (default) pill  · one-signin--rect
+ * Size:   one-signin--small (32px) · (default) medium (40px) · one-signin--large (44px)
+ * Width:  one-signin--block fills its container
+ * Icon only: one-signin--icon, with aria-label="Sign in with One" and no text
+ */
+
+.one-signin {
+  --one-h: 40px;
+  --one-mark: 18px;
+  --one-fs: 15px;
+  --one-pad: 14px;
+  --one-gap: 10px;
+  --one-bg: #ffffff;
+  --one-bg-hover: #f4f2fb;
+  --one-bg-active: #ebe7f8;
+  --one-fg: #191c1e;
+  --one-edge: #c9c6d6;
+  /* The ring's brand gradient, top to bottom. */
+  --one-ring: linear-gradient(180deg, #5000dd 0%, #6937f5 55%, #aa00a5 100%);
+
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--one-gap);
+  height: var(--one-h);
+  margin: 0;
+  padding: 0 calc(var(--one-pad) + 4px) 0 var(--one-pad);
+  border: 1px solid var(--one-edge);
+  border-radius: 999px;
+  background: var(--one-bg);
+  color: var(--one-fg);
+  font: 600 var(--one-fs) / 1 Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+/* The One ring: an 80-unit circle of radius 30 stroked 16 wide, so the hole
+   is 22/38 of the outer diameter. */
+.one-signin__mark {
+  flex: none;
+  display: block;
+  width: var(--one-mark);
+  height: var(--one-mark);
+  border-radius: 50%;
+  background: var(--one-ring);
+  -webkit-mask: radial-gradient(farthest-side, transparent 57.9%, #000 calc(57.9% + 0.5px));
+  mask: radial-gradient(farthest-side, transparent 57.9%, #000 calc(57.9% + 0.5px));
+}
+
+.one-signin:hover { background: var(--one-bg-hover); color: var(--one-fg); text-decoration: none; }
+.one-signin:active { background: var(--one-bg-active); }
+.one-signin:focus-visible { outline: 2px solid #6937f5; outline-offset: 2px; }
+.one-signin:disabled,
+.one-signin[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+
+/* Dark: for dark pages. The ring's gradient is lifted so it keeps 3:1. */
+.one-signin--dark {
+  --one-bg: #16151d;
+  --one-bg-hover: #24222e;
+  --one-bg-active: #2f2c3b;
+  --one-fg: #f2f0f7;
+  --one-edge: #4a4658;
+  --one-ring: linear-gradient(180deg, #6c50ff 0%, #744dfe 55%, #bf2ab9 100%);
+}
+
+.one-signin--rect { border-radius: 8px; }
+.one-signin--rect.one-signin--small { border-radius: 6px; }
+
+.one-signin--small { --one-h: 32px; --one-mark: 16px; --one-fs: 14px; --one-pad: 11px; --one-gap: 8px; }
+.one-signin--large { --one-h: 44px; --one-mark: 20px; --one-fs: 16px; --one-pad: 16px; --one-gap: 11px; }
+
+.one-signin--block { display: flex; width: 100%; }
+
+.one-signin--icon { width: var(--one-h); padding: 0; gap: 0; }
+.one-signin--icon .one-signin__mark { width: calc(var(--one-mark) + 2px); height: calc(var(--one-mark) + 2px); }

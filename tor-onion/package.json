@@ -1,0 +1,31 @@
+{
+  "name": "ultidem-example-tor-onion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sign in with One — from a Tor hidden service (.onion)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@ultidem/sdk": "^1.0.1",
+    "express": "^4.21.2",
+    "escape-html": "^1.0.3",
+    "lru-cache": "^10.4.3",
+    "express-session": "^1.18.1",
+    "openid-client": "^6.1.7"
+  },
+  "author": "Ultidem LLC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ultidem/ultidem-oauth-examples.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ultidem/ultidem-oauth-examples/issues"
+  },
+  "homepage": "https://github.com/Ultidem/ultidem-oauth-examples#readme"
+}

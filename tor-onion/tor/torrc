@@ -1,0 +1,11 @@
+# Tor config for the Ultidem .onion example.
+#
+# We only want to PUBLISH a hidden service, not act as a SOCKS proxy or relay,
+# so the SOCKS port is disabled. The hidden service forwards onion port 80 to
+# the app container's port 4017 (Docker's internal DNS resolves `app`).
+SocksPort 0
+Log notice stdout
+
+HiddenServiceDir /var/lib/tor/ultidem-oauth
+HiddenServiceVersion 3
+HiddenServicePort 80 app:4017

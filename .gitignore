@@ -1,0 +1,34 @@
+# secrets — every example reads its config from an untracked .env
+.env
+
+# examples intentionally float on latest compatible deps; CI catches breakage
+package-lock.json
+
+# language/tool artifacts
+node_modules/
+.next/
+next-env.d.ts
+__pycache__/
+*.pyc
+.venv/
+venv/
+target/
+dist/
+build/
+*.log
+.DS_Store
+go-stdlib/go-stdlib
+
+# compiled build artifacts
+obj/
+bin/
+resource-server/go/go
+resource-server/go/api
+
+# examples float on latest compatible gems too
+Gemfile.lock
+*.tsbuildinfo
+
+# PHP dependencies (composer install)
+vendor/
+composer.lock

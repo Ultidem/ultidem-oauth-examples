@@ -1,0 +1,26 @@
+{
+  "name": "ultidem-example-spa-vanilla-pkce",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sign in with One — vanilla-JS PKCE + minimal token relay (one dependency: @ultidem/sdk, for the direct sign-in's proof verification)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@ultidem/sdk": "^1.0.1"
+  },
+  "author": "Ultidem LLC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ultidem/ultidem-oauth-examples.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ultidem/ultidem-oauth-examples/issues"
+  },
+  "homepage": "https://github.com/Ultidem/ultidem-oauth-examples#readme"
+}

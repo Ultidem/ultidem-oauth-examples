@@ -1,0 +1,97 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/conformance"
+      - "/nextjs-authjs"
+      - "/node-express"
+      - "/react-spa"
+      - "/resource-server/node"
+      - "/spa-vanilla-pkce"
+      - "/tor-onion"
+      - "/verifier-sidecar"
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directories:
+      - "/python-django"
+      - "/python-fastapi"
+      - "/python-flask"
+      - "/resource-server/python"
+    schedule:
+      interval: weekly
+    groups:
+      pip:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directories:
+      - "/go-stdlib"
+      - "/resource-server/go"
+    schedule:
+      interval: weekly
+    groups:
+      gomod:
+        patterns: ["*"]
+  - package-ecosystem: maven
+    directory: "/java-spring-boot"
+    schedule:
+      interval: weekly
+    groups:
+      maven:
+        patterns: ["*"]
+  - package-ecosystem: nuget
+    directory: "/dotnet-aspnetcore"
+    schedule:
+      interval: weekly
+    groups:
+      nuget:
+        patterns: ["*"]
+  - package-ecosystem: bundler
+    directory: "/ruby-rails"
+    schedule:
+      interval: weekly
+    groups:
+      bundler:
+        patterns: ["*"]
+  - package-ecosystem: composer
+    directory: "/php-plain"
+    schedule:
+      interval: weekly
+    groups:
+      composer:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories:
+      - "/curl-walkthrough"
+      - "/dotnet-aspnetcore"
+      - "/go-stdlib"
+      - "/java-spring-boot"
+      - "/nextjs-authjs"
+      - "/node-express"
+      - "/php-plain"
+      - "/python-django"
+      - "/python-fastapi"
+      - "/python-flask"
+      - "/react-spa"
+      - "/resource-server/go"
+      - "/resource-server/node"
+      - "/resource-server/python"
+      - "/ruby-rails"
+      - "/spa-vanilla-pkce"
+      - "/tor-onion"
+      - "/verifier-sidecar"
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -1,0 +1,423 @@
+# Sign in with One for coding assistants
+
+One (https://one.ultidem.com) is a digital identity that belongs to the person
+who holds it: passwordless sign-in, verified facts without documents, keys kept
+on the person's own devices and post-quantum (ML-DSA-87, ML-KEM-1024). It is
+made by Ultidem (https://ultidem.com). Developer portal and docs:
+https://developer.ultidem.com. "Sign in with One" is served by
+https://oauth.ultidem.com, a standards-compliant OpenID Connect provider. Use a standard
+OAuth/OIDC library for the flow. To check the ID token signature, use
+@ultidem/sdk, the verifier sidecar or another ML-DSA-87 verifier.
+The optional direct extension sign-in is
+verified with @ultidem/sdk (Node) or the verifier-sidecar in this repo.
+
+## Start here (AI coding agents)
+
+Asked to add "Sign in with One" to an app? Do this, in order:
+
+1. Pick the example closest to the app's stack (list under "Examples in this
+   repo" below) and read its README and main file. They are deliberately
+   small: one home page, one callback, one profile page.
+2. The developer registers an app at https://developer.ultidem.com (they
+   sign in with One). Register the exact callback URL. Keep client_id and
+   client_secret in server configuration. Never paste secrets into chat. For local work,
+   http://localhost:<port>/<callback> is allowed. If you are an MCP client,
+   you can do this step yourself: ask them to connect you to
+   https://developer.ultidem.com/mcp (they sign in with One and approve you
+   once), then use its create_app tool. Guide:
+   https://developer.ultidem.com/docs/mcp
+3. Configure the app's existing OIDC library with the issuer
+   https://oauth.ultidem.com (discovery does the rest), PKCE S256, a nonce,
+   and the scopes it needs (openid plus profile/email; see "Scopes → claims").
+   Keep fresh state, nonce and PKCE verifier values in a short-lived session.
+   Check state and consume the matching attempt once before exchanging the code.
+4. Verify the ID token's ML-DSA-87 signature.
+   In your own Node app, run npm install @ultidem/sdk and use verifyIdToken
+   from @ultidem/sdk/oidc. In a Node example, just run npm install.
+   Other sign-in apps call POST /token on verifier-sidecar. Compose starts
+   it for you. For native runs, use Node.js 22.13 or later and run npm install
+   then node server.js in verifier-sidecar/ in a separate terminal.
+5. Key accounts by verified issuer and `sub`. Merge claims; never overwrite stored
+   fields with absent ones. There are no refresh tokens: keep your own session.
+6. Show the standard button: https://developer.ultidem.com/docs/sign-in-button.
+7. Check the result against conformance/README.md: the end-to-end
+   checks for each sign-in app (good sign-in accepted; forged state,
+   wrong key, alg none, wrong audience or issuer, expired token, wrong nonce
+   and replayed presentations refused).
+
+Optional: the redirect-free direct sign-in through the One extension
+("Direct extension sign-in" below) gives the same `sub`.
+
+Where to go: docs https://developer.ultidem.com/docs · OAuth guide
+https://developer.ultidem.com/docs/oauth · claims
+https://developer.ultidem.com/docs/claims · the full guide as one file
+https://developer.ultidem.com/llms-full.txt · the SDK
+https://github.com/Ultidem/ultidem-node-sdk · direct sign-in
+https://github.com/Ultidem/ultidem-node-sdk/blob/main/docs/direct-sign-in.md · what One is, for users
+https://one.ultidem.com/llms.txt
+
+## Provider metadata
+
+- issuer: https://oauth.ultidem.com
+- discovery: https://oauth.ultidem.com/.well-known/openid-configuration
+- credential issuer keys (direct sign-in verification):
+  https://oauth.ultidem.com/.well-known/ultidem-credential-issuers
+- response_types: code
+- grant_types: authorization_code, client_credentials (no refresh tokens).
+  Keep your own app session. Sign in again for fresh claims.
+- pkce: S256 (REQUIRED for every client)
+- id_token_signing: ML-DSA-87 only (FIPS 204; JWKS entries kty "AKP", alg
+  "ML-DSA-87", pub = base64url 2,592-byte key; verify via jwks_uri from
+  discovery). No ES256/RS256. On Node.js 22.13.0 or later, use verifyIdToken
+  from @ultidem/sdk/oidc with {clientId, nonce}. Check the audience against
+  your client ID and the nonce against the value stored for this sign-in.
+  In other stacks use the verifier sidecar's POST /token.
+- subject_types: pairwise. sub = "nym_" + base64url of the user's pseudonym
+  for your OAuth CLIENT (a BLS12-381 G1 point: H2C(context)^(s+1) for a user
+  secret s, context = "ULTIDEM-NYM-V1" 0x00 "client" 0x00 issuer 0x00
+  client_id). Stable for a One ID across all registered origins of the client.
+  Each app gets a different pseudonym, so sign-in itself does not link them.
+  A shared email address can still link accounts. Linked devices share a
+  One ID. Creating another One ID gives a new sub. Require confirmation
+  and reauthentication before linking accounts with matching emails.
+- token_endpoint_auth: client_secret_basic, client_secret_post
+  (NO public clients, NO CORS on token endpoint, SPAs must proxy the
+  code-for-token exchange through their own backend, secret server-side)
+- Before using UserInfo claims, require its sub to match the verified ID
+  token's sub. Reject a missing or different subject.
+- userinfo: Bearer access token; returns the consent-time claim snapshot
+  ONCE (read-once: the first call consumes the grant, any later call with
+  the same token gets invalid_token)
+- returning sign-ins: the user's device may fast-track re-auth as
+  authentication-only. Token scope is just "openid", id_token/userinfo carry
+  ONLY sub. Match users by sub; merge claims, never overwrite stored profile
+  fields with absent ones. Force full re-disclosure with prompt=consent.
+  prompt=none always fails (interaction_required; sessionless provider)
+
+## Direct extension sign-in (anonymous-credential presentation)
+
+Redirect-free sign-in for any origin the extension injects on. The RP's
+SERVER mints a presentation request and keeps its own copy:
+
+  { "v": 2, "origin": "<canonical site origin>",
+    "client": { "issuer": "https://oauth.ultidem.com", "id": "<client_id>",
+                "binding": "<JWS from {issuer}/api/oauth/client-binding>" },
+    "nonce": "<>=128-bit single-use, printable ASCII, >=22 chars>",
+    "credentials": [
+      { "facts": ["22cbe8b8…"], "disclose": ["v1"], "maxAgeDays": 365 },
+      { "facts": ["2c9693f0…"], "disclose": ["v3"] } ] }
+
+Exactly those five keys; entry keys are facts, disclose, maxAgeDays only.
+identity:core is implied and never listed; at most 8 entries; a fact at most
+once per request; maxAgeDays (any fact) also discloses verified_at.
+
+Facts are named by the content hash of their published definition (256 hex
+characters, SHA-512 and SHA3-512 concatenated; list at
+GET https://one.ultidem.com/api/credentials/facts -> { facts: [{ factId,
+definition }] }; rehash each definition to its ID with
+parseAndAddressFactDefinition and DROP mismatches) and values by slot
+(v1…v16). An entry's facts is an accept-set: every revision of the fact that
+keeps the requested values in the same slots. Build entries from human
+names: facts.entry("email", ["email"], { maxAgeDays: 365 }) or
+facts.entry("age", ["over_18"]) in node-express/ultidem-verify.js, or POST
+/entries {"entries":[{"fact":"age","disclose":["over_18"]}]} to the
+verifier-sidecar -> {"ok":true,"credentials":[{"facts":[…],"disclose":["v3"]}]}
+| {"ok":false,"reason":"UNKNOWN_FACT","fact":…}. Published fact names:
+email (email), age / age_low / age_estimate (over_13, over_16, over_18,
+over_21 predicates; ask ONE threshold per entry), document_identity /
+document_identity_low (given_name, family_name, birthdate), citizen_<cc>
+(citizen predicate; one fact per ISO-3166 alpha-2 code). There is no phone fact.
+A definition is provable only if an issuer key lists its ID under "facts" in
+/.well-known/ultidem-credential-issuers: of the citizen_<cc> facts that is us,
+gb, ca, au and nz.
+
+Client binding: GET {issuer}/api/oauth/client-binding with HTTP Basic
+client_id:client_secret -> { binding: <compact JWS, typ
+ultidem-client-binding+jwt, ML-DSA-87, payload { iss, sub: client_id, origins,
+iat, exp }>, expiresAt } (401/400 invalid_client on failure). origins are the
+client's redirect-URI origins; the sign-in origin must be one of them. 24 h
+lifetime: cache, refresh ~1 h before expiresAt, keep serving the cached one
+while >60 s remain if a refresh fails, check iss equals your configured
+issuer. Fetch server-side only (client secret). The extension verifies the
+binding against the IdP JWKS and refuses a request whose binding is for
+another client or does not list the page's origin. validatePresentationRequest
+(request, resolver) codes: MALFORMED_REQUEST, UNSUPPORTED_VERSION (anything
+but v 2), ORIGIN_NOT_CANONICAL, NONCE_INVALID, CLIENT_INVALID,
+CLIENT_BINDING_MISMATCH, TOO_MANY_PROOFS, FACTS_EMPTY, FACT_ID_MALFORMED,
+UNKNOWN_FACT, IDENTITY_CORE_NOT_REQUESTABLE, DUPLICATE_FACT, UNKNOWN_MESSAGE,
+MESSAGE_NOT_DISCLOSABLE, ACCEPT_SET_DISAGREES, MAX_AGE_INVALID.
+
+When building a presentation, the holder passes the independently established
+page origin. buildPresentation returns ORIGIN_MISMATCH if that canonical
+origin differs from the request origin.
+
+The page hands it to the extension via window.postMessage
+(ULTIDEM_CREDENTIAL_PRESENT -> ULTIDEM_CREDENTIAL_PRESENTED; presence probe
+ULTIDEM_EXTENSION_GET_INFO). The extension shows one consent row per
+requested entry and answers with a presentation { v: 2, sub, ts, proofs:
+[{ fact, kid, disclosed, proof, nym }] }: one BBS zero-knowledge proof per
+entry it can satisfy (plus the mandatory identity:core proof), each bound to
+the origin, the nonce, ts and D(canonical request) (the One digest,
+SHA-512 ‖ SHA3-512), plus sub = the
+user's pseudonym for this OAuth client. The page posts { nonce, presentation
+} to the RP server, which verifies OFFLINE:
+
+- Node: verifySignInPresentation({presentation, request, origin, issuerKeys,
+  resolver, nonceAlreadyConsumed: true}) after atomically taking the stored request. Get issuerKeys from
+  fetchCredentialIssuerKeys({issuer}) (the .well-known document above),
+  resolver from createVerifiedSchemaResolver over the rehashed fact definitions.
+- Everything else: POST /verify {request, presentation, origin} to the
+  verifier-sidecar in this repo (loopback Node process running the SDK
+  verifier). The SDK is the only implementation; do not hand-roll BBS.
+  Always HTTP 200 once the body parses. Sidecar-only codes: INVALID_REQUEST
+  (malformed call: no origin string, entries not an array or >8, bad entry
+  fields), MALFORMED_PRESENTATION (body not JSON), PRESENTATION_TOO_LARGE,
+  UNKNOWN_FACT (/entries), ISSUER_KEYS_UNAVAILABLE and
+  FACT_DEFINITIONS_UNAVAILABLE (nothing ever fetched; fail closed).
+- Tokens: POST /token {token, audience?, typ?, nonce?} -> {ok, claims} or
+  {ok:false, reason}: TOKEN_ALG_UNSUPPORTED, TOKEN_KEY_UNKNOWN,
+  TOKEN_SIGNATURE_INVALID, TOKEN_ISSUER_MISMATCH, TOKEN_AUDIENCE_MISMATCH,
+  TOKEN_NONCE_MISMATCH, TOKEN_EXPIRED, TOKEN_NOT_YET_VALID,
+  TOKEN_TYPE_MISMATCH, TOKEN_MALFORMED, JWKS_UNAVAILABLE. typ defaults to JWT; an
+  omitted audience or nonce appears in callerMustCheck. Both checks are
+  required for sign-in. Supply both or complete the listed checks yourself.
+
+Server rules: store the request by nonce with a short TTL; take-and-DELETE it
+before verifying (single use); recompute nothing from the page's copy; cap
+the body at the 64 KB wire ceiling. SDK result: { ok, sub, credentials:[{fact,
+disclosed, exp}], omitted } (fact = "identity:core" or a fact ID; disclosed
+keyed by slot) or { ok:false, reason }. Verifier codes, grouped by phase:
+PRESENTATION_TOO_LARGE, INVALID_REQUEST (your stored request fails
+validatePresentationRequest), ORIGIN_NOT_CANONICAL, MALFORMED_PRESENTATION,
+UNSUPPORTED_VERSION, TIMESTAMP_OUT_OF_WINDOW (±300 s), NONCE_REPLAYED (missing or conflicting replay options or a failed nonce check), PROOF_FACT_NOT_REQUESTED, DUPLICATE_PROOF_FACT,
+DUPLICATE_PROOF_SLOT, DISCLOSURE_NOT_REQUESTED, IAT_DISCLOSED,
+VERIFIED_AT_UNEXPECTED, EXP_MISSING, ASSURANCE_MISSING, VERIFIED_AT_MISSING,
+MALFORMED_PROOF, IDENTITY_PROOF_MISSING, PSEUDONYM_MISMATCH,
+SUBJECT_MISMATCH, UNKNOWN_ISSUER_KEY, ISSUER_NOT_ACCEPTED,
+ISSUER_KEY_NOT_VALID, EXP_OFF_GRID, CREDENTIAL_EXPIRED, VERIFIED_AT_TOO_OLD,
+FACT_VALUE_INVALID, INVALID_PROOF. The examples' verifyPresentation (and the
+sidecar) return { ok, sub, assurance, email, credentials:[{fact, name, label,
+disclosed, exp}], omitted }, with disclosed keyed by value name (email,
+over_18, given_name, verified_at). The examples' own endpoints add
+NONCE_UNKNOWN_OR_REPLAYED (/signin/verify) and 503
+client_binding_unavailable / fact_definitions_unavailable (/signin/request). `omitted` lists requested entries (as
+accept-sets of fact IDs) with no proof. Declined and not-held are
+indistinguishable BY DESIGN; check it before granting anything that depended
+on a requested credential. Predicates are only ever disclosed as TRUE; there is no
+way to prove a negative.
+
+Both paths give the SAME sub for the same One ID: the pseudonym context is the
+client (IdP issuer + client_id), so the OAuth IdP and the direct path agree,
+and every origin the client's redirect URIs name sees the same sub.
+
+Possession proof / step-up: a fresh presentation whose sub matches the
+signed-in one IS the proof (identity-only request suffices); there is no
+separate ownership endpoint. The sub match is the whole check.
+
+Demonstrated in EVERY user-facing example (routes POST /signin/request and
+POST /signin/verify plus a shared static extension-signin.js). Non-Node examples add ULTIDEM_VERIFIER_URL and a
+docker-compose `verifier` service built from ../verifier-sidecar.
+
+## Account verification (possession proof; no grant read)
+
+- Possession proof: fresh presentation + sub match, above.
+- There is NO grant to poll. The IdP keeps nothing but the pseudonymous sub, so it
+  cannot report that a user "disconnected", and there is no endpoint to ask.
+  Your session is yours (no refresh tokens). Re-check presence with a
+  possession proof (identity credentials are short-lived and refreshed from
+  the issuer, which consults revocation). A user who leaves goes through
+  your own account deletion + the data-rights endpoints (access + erasure)
+  registered at developer.ultidem.com (/docs/compliance).
+
+## Email / phone verification semantics
+
+There is NO email_verified or phone_number_verified claim anywhere. An email
+claim (OAuth path) or a disclosed email (direct path) is only ever released
+from a valid proof over the email fact, a BBS credential Ultidem's email
+issuer blind-signed after the user proved the address, so its PRESENCE is
+the verification. maxAgeDays on the request entry additionally discloses
+verified_at (month-granular) and bounds its age. A disclosed address is still
+a correlator between the sites it is disclosed to; request the email fact
+with "disclose": [] when existence is all you need.
+
+## Identity / age evidence strength (verified_claims, age, age_low, age_estimate)
+
+- Levels (OIDC4IDA assurance_level), ordered low < substantial < high. A proof's level = f(fact name, issuer key, assurance bits); the
+  fact name caps it. SDK: @ultidem/sdk/mrtd factAssuranceLevel,
+  meetsAssuranceLevel, ASSURANCE_LEVEL_ORDER (never compare level strings).
+- high: passport chip with issuer-verified Active Authentication + face match
+  + liveness; OR ISO 18013-5 mDL from the phone wallet (issuer-signed, trust
+  anchor, device-bound, unexpired; no face match needed; the One app cannot present
+  this credential). Facts age, document_identity; issuer ultidem-document.
+- substantial: an unexpired passport chip with verified government signature
+  and a live face match to the signed photo. US passports qualify without
+  an anti-copy feature. Chip authentication also qualifies. Facts age,
+  document_identity and citizen_<cc>. Issuer ultidem-document.
+- low: a physical driving licence or card checked on the phone. Facts age_low
+  and document_identity_low. Issuer ultidem-document-low. Bits 18
+  EVIDENCE_PRINTED_DOCUMENT and 19 PRINTED_BARCODE_DECODED.
+- low: facial age estimate. The person’s phone estimates their age, so this
+  evidence is always low. Age predicates only. Fact age_estimate
+  (over_13/16/18/21, forced buffers 20/20/20/30, always-disclosed estimator
+  e.g. fairface-vit-b16@2, 90-day validity, no bits); issuer ultidem-age.
+- Never issued: the app's local photo-of-ID check and local age guess.
+- OAuth: verified_claims via the OIDC claims parameter; client must register
+  verified_claims.<name> (given_name, family_name, birthdate, nationalities,
+  age_over_13/16/18/21). scope never implies them.
+- Minimum: verification.assurance_level {"value"|"values"} in the request;
+  lowest recognised wins. ABSENT = substantial. Unrecognised values ignored.
+  low is honoured ONLY if the client also registered
+  verified_claims.assurance_level.low (else silently substantial). high needs
+  no registration; under high, nationalities is dropped from the request.
+  Example: {"id_token":{"verified_claims":{"verification":{"trust_framework":
+  null,"assurance_level":{"values":["low","substantial","high"]}},"claims":
+  {"age_over_18":null}}}}
+- At low: age_over_NN answered by age, age_low or age_estimate; names and
+  birthdate by document_identity or document_identity_low; the holder proves
+  the strongest held. Citizenship requires citizen_<cc> (substantial).
+- Response: below-minimum claims dropped; one verified_claims object per
+  (trust_framework, assurance_level), an array when several;
+  assurance_level ALWAYS present. trust_framework by issuer:
+  ultidem-document → https://ultidem.com/trust-framework/document/v1;
+  ultidem-document-low →
+  https://ultidem.com/trust-framework/printed-document/v1; ultidem-age →
+  https://ultidem.com/trust-framework/age-estimate/v1.
+- Rules: NEVER accept low for legal age or identity obligations. Check
+  assurance_level and trust_framework on EVERY verified_claims object. Require
+  high when the presenter must be the named person.
+  Assurance guide: https://github.com/Ultidem/ultidem-node-sdk/blob/main/docs/assurance.md
+
+## Scopes → claims (OAuth path)
+
+- openid: sub (always required)
+- profile: name, given_name, family_name, middle_name, nickname,
+  preferred_username, picture, profile, website, gender, birthdate, zoneinfo,
+  locale, updated_at
+- email: email (only ever present when backed by a valid email fact proof)
+- phone: phone_number (same rule, a phone fact; none is issued, expect it absent)
+- address: address (structured)
+- No other scopes: there is no global, cross-app identifier; the pairwise
+  sub is the only subject released.
+
+Profile fields are user-controlled and may be absent; handle missing claims.
+
+## Client registration
+
+Register at https://developer.ultidem.com (sign in with One). Configure: app name, redirect URIs (http://localhost allowed for
+dev; up to 20), scopes/claims, grant types. You receive client_id and
+client_secret.
+
+Redirect URIs may span several origins (www. and app., a second brand, a
+domain move): the sub is the user's pseudonym for the CLIENT, so every one of
+them sees the same sub, and OAuth and direct extension sign-ins agree. Those
+origins are also exactly what the client binding lists, so a direct sign-in
+works only on an origin with a registered redirect URI. A different app
+(client_id) gets different subs for the same user, even on the same origin;
+a separate dev app therefore sees different subs from production.
+
+## End-user authentication model
+
+No passwords, no IdP session. The user approves each authorization request
+with a fresh anonymous-credential proof from the One browser
+extension, or by scanning a QR code with the One app. From the relying party's perspective the flow is a
+normal authorization_code redirect. Logout is local to the relying party.
+
+## Inline sign-in (the sign-in button's portal)
+
+The standard button can open the sign-in on the relying party's own page
+in a frame (@ultidem/sdk/button: transition="portal",
+attachSignInPortal; one-signin-inline.js in every example here, behind a
+Redirect/Inline switch that defaults to Redirect). The provider lets its page
+be framed ONLY when BOTH hold: the page with the button has the same origin
+(scheme, host, port) as one of the app's redirect URIs, AND that exact host is
+verified for the app at developer.ultidem.com (exact host: example.com does
+not cover www.example.com). Never localhost, never another site, never a
+host with no redirect URI of its own. Anywhere else the frame
+is refused (frame-ancestors 'none') and the button navigates to the sign-in
+page instead after a few seconds. The frame loads the app's own sign-in route,
+so the button must be a link (GET) to it; on approval the provider hands the
+redirect to the parent page, at the redirect URI's origin only, and the parent
+navigates there, so the code reaches the callback as usual. Small screens and touch
+devices always redirect. Users need a current One extension (26.344.2307 or
+later) for it to recognise them inside the frame.
+
+## Standard env var names used by all examples in this repo
+
+- ULTIDEM_ISSUER_URI (default https://oauth.ultidem.com)
+- ULTIDEM_CLIENT_ID
+- ULTIDEM_CLIENT_SECRET
+- APP_BASE_URL (e.g. http://localhost:4001) must be https, or http only
+  for loopback (localhost, 127.0.0.1, [::1]) and *.onion; it is the
+  presentation request's origin (every proof is bound to it, and it must be a
+  redirect-URI origin of the client), and every example refuses to start otherwise
+  (php-plain, which has no long-lived process, refuses on the first request)
+- ULTIDEM_VERIFIER_URL (non-Node examples: the verifier-sidecar address,
+  default http://127.0.0.1:4100; docker compose wires the `verifier` service)
+
+## Examples in this repo
+
+Every user-facing example below ALSO demonstrates the direct extension
+sign-in (POST /signin/request + POST /signin/verify + static
+extension-signin.js), yielding the same sub as its OAuth redirect flow. Only resource-server and
+m2m-client-credentials do not (no user sign-in); curl-walkthrough covers the
+raw OAuth wire protocol.
+
+- node-express: Express + openid-client v6, code+PKCE, port 4001,
+  callback /callback; offline smoke test in smoke.mjs
+- nextjs-authjs: Next.js 16 + Auth.js (NextAuth v5) custom OIDC provider, port 4002,
+  callback /api/auth/callback/ultidem; vitest presentation test
+- python-flask: Flask + Authlib, code+PKCE, port 4003, callback /callback
+- java-spring-boot: Spring Boot 4.2 + Spring Security 7 OAuth2 client, port 4004,
+  callback /login/oauth2/code/ultidem
+- go-stdlib: Go 1.26+ net/http + coreos/go-oidc + x/oauth2, code+PKCE, port 4005,
+  callback /callback
+- spa-vanilla-pkce: browser-JS PKCE + minimal Node token relay (BFF), port
+  4006, callback /callback
+- curl-walkthrough: the raw HTTP exchange with curl/jq, port 4007
+- python-django: Django (DB-free) + Authlib, port 4008, callback /callback
+- python-fastapi: FastAPI + Authlib, port 4009, callback /callback
+- ruby-rails: Ruby 3.4 + Rails 8.1 + omniauth_openid_connect (pkce: true required),
+  port 4010, callback /auth/ultidem/callback
+- php-plain: PHP 8.4 + league/oauth2-client (PKCE); id_token checked by the sidecar,
+  port 4011, callback /login.php
+- dotnet-aspnetcore: ASP.NET Core 10 built-in OpenIdConnect handler, port 4012,
+  callback /callback
+- react-spa: React PKCE hook + Node token relay (BFF), port 4013,
+  callback /callback
+- resource-server: verify Bearer access tokens (ML-DSA-87 via JWKS) in Node
+  (@ultidem/sdk, 4014), Flask (pqcrypto, 4015), Go (circl, 4016)
+- m2m-client-credentials: client_credentials grant via curl (no user; the
+  app needs that grant type enabled)
+- tor-onion: Express RP served as a Tor v3 hidden service; http://<onion>
+  redirect URI; direct sign-in works on a verified .onion in Tor Browser
+- verifier-sidecar: the loopback Node process that verifies presentations
+  and the IdP's ML-DSA-87 tokens for the non-Node examples (POST /entries,
+  POST /verify, POST /token, GET /healthz)
+
+## Library gotchas
+
+- PKCE is REQUIRED by the IdP for every client. Spring Security: add
+  OAuth2AuthorizationRequestCustomizers.withPkce(). omniauth_openid_connect:
+  pkce: true. Most other libraries send it by default once configured.
+- Tokens are ML-DSA-87, which most JOSE libraries do not verify yet. Spring:
+  register a JwtDecoderFactory whose decoder asks the sidecar (see
+  java-spring-boot/src/main/java/com/ultidem/examples/SidecarIdTokenDecoder.java). Authlib: override
+  parse_id_token. omniauth_openid_connect: prepend decode_id_token.
+  ASP.NET Core: TokenValidationParameters.SignatureValidator.
+  openid-client / Auth.js check the claims; verify the signature with
+  @ultidem/sdk after the grant.
+- The IdP may release given_name/family_name without a combined `name`
+  claim: compose the display name from given+family as fallback.
+- PHP: no PHP JOSE library verifies ML-DSA-87 yet. Use
+  league/oauth2-client for the flow and the sidecar's POST /token for the
+  id_token.
+- ASP.NET Core: set options.MapInboundClaims = false on the OpenIdConnect
+  handler or claims are renamed to legacy SOAP URIs
+  (http://schemas.xmlsoap.org/...) instead of sub/email/given_name.
+- Python: Set your own User-Agent; default library ones may be refused.
+- Bundlers (Next.js etc.): keep @ultidem/sdk and
+  @digitalbazaar/bbs-signatures external (serverExternalPackages). The BBS
+  engine loads internals by file URL, which bundling breaks.
+
+Only sub is logged by default. Enable DEBUG_CLAIMS=1 only with test data.
+Generate SESSION_SECRET (AUTH_SECRET for Auth.js) using openssl rand -hex 32 where configured.

@@ -1,0 +1,20 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      # Inside compose the sidecar is reachable by service name.
+      ULTIDEM_VERIFIER_URL: http://verifier:4100
+    ports:
+      - "4011:4011"
+    depends_on:
+      - verifier
+  # The app trusts this verifier. Keep its port on the Compose network.
+  verifier:
+    build: ../verifier-sidecar
+    environment:
+      ULTIDEM_ISSUER_URI: ${ULTIDEM_ISSUER_URI:-https://oauth.ultidem.com}
+      # The sidecar binds loopback by default. Exposing it is deliberate and
+      # explicit: inside the container 0.0.0.0 means the compose network only,
+      # since no `ports:` mapping publishes it to the host.
+      HOST: 0.0.0.0

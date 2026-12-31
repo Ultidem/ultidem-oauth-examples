@@ -1,0 +1,27 @@
+{
+  "name": "ultidem-examples-conformance",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "One end-to-end test suite that every Sign in with One example must pass, whatever its language",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@ultidem/sdk": "^1.0.1",
+    "playwright": "^1.57.0"
+  },
+  "author": "Ultidem LLC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ultidem/ultidem-oauth-examples.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ultidem/ultidem-oauth-examples/issues"
+  },
+  "homepage": "https://github.com/Ultidem/ultidem-oauth-examples#readme"
+}

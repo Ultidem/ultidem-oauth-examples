@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>One vanilla-JS PKCE example</title>
+  <link rel="stylesheet" href="/one-signin.css">
+  <style>
+    body { font-family: system-ui; max-width: 40rem; margin: 4rem auto; }
+    pre { background: #f4f4f4; padding: 1rem; overflow-x: auto; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #111; color: #eee; }
+      pre { background: #222; }
+    }
+  </style>
+</head>
+<body>
+  <h1>One + vanilla JS (PKCE)</h1>
+  <div id="signed-out" hidden>
+    <!-- A link to /login (app.js starts the sign-in there), so that the
+         button's Inline mode can open the sign-in in a frame on this page. -->
+    <p id="one-signin" data-one-signin><a class="one-signin" href="/login"><span class="one-signin__mark" aria-hidden="true"></span>Sign in with One</a></p>
+  </div>
+  <div id="signed-in" hidden>
+    <h2>Signed in</h2>
+    <p id="who"></p>
+    <h3>ID token claims</h3>
+    <pre id="id-claims"></pre>
+    <h3>Userinfo</h3>
+    <pre id="userinfo"></pre>
+    <div id="age"></div>
+    <p><button id="logout">Log out</button></p>
+  </div>
+
+  <hr>
+  <h2 id="ext-heading">Or: sign in directly with the browser extension</h2>
+  <p id="ext-intro">No redirect. The relay mints a presentation request with a
+  single-use nonce; the One extension answers with zero-knowledge proofs
+  over the credentials it holds, bound to this origin and that request; the
+  relay verifies them offline. The <code>sub</code> is your pseudonym for this
+  app — the same one the OAuth flow yields, and other apps receive different pseudonyms.</p>
+  <button id="ext-signin">Sign in with the One extension</button>
+  <p id="ext-status" role="status" aria-live="polite"></p>
+  <div id="ext-result" aria-live="polite"></div>
+
+  <script src="/age.js"></script>
+  <script src="/app.js"></script>
+  <script src="/extension-signin.js"></script>
+  <script src="/one-signin-inline.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    ports:
+      - "4015:4015"

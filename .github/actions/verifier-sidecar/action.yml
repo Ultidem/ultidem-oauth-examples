@@ -1,0 +1,13 @@
+name: verifier-sidecar
+description: Install the verifier sidecar, conformance suite and Chromium.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with: { node-version: 24 }
+    - name: Install the sidecar and the conformance suite
+      shell: bash
+      run: |
+        npm --prefix verifier-sidecar install --no-audit --no-fund
+        npm --prefix conformance install --no-audit --no-fund
+        cd conformance && npx playwright install --with-deps chromium

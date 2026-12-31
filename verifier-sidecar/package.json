@@ -1,0 +1,27 @@
+{
+  "name": "ultidem-presentation-verifier",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Loopback sidecar that verifies Ultidem sign-in presentations with @ultidem/sdk, for relying parties not written in Node",
+  "scripts": {
+    "start": "node server.js",
+    "smoke": "node smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@ultidem/sdk": "^1.0.1"
+  },
+  "author": "Ultidem LLC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ultidem/ultidem-oauth-examples.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ultidem/ultidem-oauth-examples/issues"
+  },
+  "homepage": "https://github.com/Ultidem/ultidem-oauth-examples#readme"
+}

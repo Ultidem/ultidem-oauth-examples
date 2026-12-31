@@ -1,0 +1,15 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 80 80"
+  role="img"
+  aria-label="One"
+>
+  <defs>
+    <linearGradient id="one-icon" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="78">
+      <stop offset="0%" stop-color="#5000dd" />
+      <stop offset="55%" stop-color="#6937f5" />
+      <stop offset="100%" stop-color="#aa00a5" />
+    </linearGradient>
+  </defs>
+  <circle cx="40" cy="40" r="30" fill="none" stroke="url(#one-icon)" stroke-width="16" />
+</svg>

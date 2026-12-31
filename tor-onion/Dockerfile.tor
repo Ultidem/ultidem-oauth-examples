@@ -1,0 +1,10 @@
+# Minimal Tor daemon that publishes a v3 hidden service in front of the app.
+# The service's identity key + hostname live in /var/lib/tor (a named volume in
+# docker-compose.yml), so the .onion address is stable across restarts.
+FROM alpine:3.25
+RUN apk add --no-cache tor
+COPY tor/torrc /etc/tor/torrc
+# The alpine `tor` package creates /var/lib/tor owned by the `tor` user; run as
+# that user so the hidden-service key dir gets the 0700 perms tor requires.
+USER tor
+CMD ["tor", "-f", "/etc/tor/torrc"]

@@ -1,0 +1,35 @@
+# Two containers: the OIDC relying party (`app`) and a Tor daemon (`tor`) that
+# publishes it as a v3 hidden service. Users reach the app ONLY over Tor at the
+# .onion address; the app reaches Ultidem (oauth.ultidem.com) over clearnet,
+# server-to-server.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      - PORT=4017
+    expose:
+      - "4017"
+    # Optional: also reachable at http://127.0.0.1:4017 for local debugging
+    # (NOT the Tor path, and NOT a valid redirect origin — sign-in must use the
+    # .onion). Remove this block to keep the app reachable over Tor only.
+    ports:
+      - "127.0.0.1:4017:4017"
+    restart: unless-stopped
+
+  tor:
+    build:
+      context: .
+      dockerfile: Dockerfile.tor
+    depends_on:
+      - app
+    volumes:
+      # Persists the hidden-service identity key + hostname, so the .onion
+      # address survives `docker compose down` / restarts.
+      - tor-data:/var/lib/tor
+    restart: unless-stopped
+
+volumes:
+  tor-data:

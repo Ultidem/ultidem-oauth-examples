@@ -1,0 +1,291 @@
+/* Sign in with One Express example — deliberately small, no build step. */
+
+:root {
+  --bg: #f6f5fb;
+  --surface: #ffffff;
+  --surface-2: #f1eff8;
+  --border: #e3e0ef;
+  --text: #1b1830;
+  --muted: #625e7a;
+  --primary: #5b21d6;
+  --primary-hover: #4a17b8;
+  --on-primary: #ffffff;
+  --ok: #0f7a3a;
+  --ok-bg: #e6f5ec;
+  --warn: #9a5a00;
+  --warn-bg: #fdf1dd;
+  --err: #b3261e;
+  --err-bg: #fbe9e7;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(20, 16, 60, 0.05), 0 4px 16px rgba(20, 16, 60, 0.05);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121019;
+    --surface: #1b1826;
+    --surface-2: #242033;
+    --border: #322d45;
+    --text: #ece9f7;
+    --muted: #a19cb8;
+    --primary: #7c3aed;
+    --primary-hover: #8b5cf6;
+    --ok: #4ade80;
+    --ok-bg: #12301f;
+    --warn: #fbbf24;
+    --warn-bg: #33270d;
+    --err: #f87171;
+    --err-bg: #3a1716;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+a { color: var(--primary); text-decoration: none; }
+/* Underline only links inside running text; buttons, pills and nav never. */
+:is(p, dd, li, .notice) a:not(.btn):hover { text-decoration: underline; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  background: var(--surface-2);
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  margin: 0.5rem 0 0;
+}
+
+/* ---- Layout ------------------------------------------------------------ */
+
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.site-header .inner,
+main {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding-inline: 1.25rem;
+}
+
+.site-header .inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-block: 0.8rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 650;
+  color: var(--text);
+}
+.brand:hover { text-decoration: none; }
+.brand-wordmark { height: 22px; width: auto; display: block; }
+.brand small { color: var(--muted); font-weight: 450; }
+
+.site-nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 14px; }
+.site-nav a { color: var(--muted); }
+.site-nav a:hover { color: var(--text); }
+.site-nav a[aria-current="page"] { color: var(--text); font-weight: 600; }
+
+main { padding-block: 2rem 4rem; }
+
+.page-title { margin: 0 0 0.35rem; font-size: 1.7rem; line-height: 1.2; letter-spacing: -0.01em; }
+.lede { margin: 0 0 1.5rem; color: var(--muted); }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.25rem 1.4rem;
+  margin-bottom: 1rem;
+}
+.card > h2 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+.card > :last-child { margin-bottom: 0; }
+.card p { margin: 0.45rem 0; }
+.card .hint { color: var(--muted); font-size: 14px; }
+
+.grid-2 { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.grid-2 > .card { margin-bottom: 0; display: flex; flex-direction: column; }
+.grid-2 > .card .actions { padding-top: 0.25rem; }
+.grid-2 + .card { margin-top: 1rem; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.9rem; }
+
+/* ---- Buttons ----------------------------------------------------------- */
+
+.btn,
+button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  background: var(--primary);
+  color: var(--on-primary);
+  text-decoration: none;
+}
+.btn:hover, button:hover { background: var(--primary-hover); text-decoration: none; }
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.btn-secondary:hover { background: var(--surface-2); }
+button:disabled { opacity: 0.55; cursor: progress; }
+
+/* ---- Status ------------------------------------------------------------ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.err { background: var(--err-bg); color: var(--err); }
+
+.notice { border-radius: 10px; padding: 0.6rem 0.85rem; margin: 0.75rem 0 0; font-size: 14px; }
+.notice.ok { background: var(--ok-bg); color: var(--ok); }
+.notice.warn { background: var(--warn-bg); color: var(--warn); }
+.notice.err { background: var(--err-bg); color: var(--err); }
+
+[role="status"]:empty { display: none; }
+[role="status"] { color: var(--muted); font-size: 14px; margin: 0.6rem 0 0; }
+
+/* Results under a button. extension-signin.js is shared
+   byte-for-byte across the examples, so their output is styled from here
+   rather than by class. */
+#verify-result:not(:empty),
+#ext-result:not(:empty) {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+#ext-result h3 { margin: 0 0 0.3rem; font-size: 0.98rem; }
+#ext-result h4 { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
+#ext-result p { font-size: 14px; }
+
+/* ---- Key/value rows ---------------------------------------------------- */
+
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.45rem 1rem; margin: 0.6rem 0 0; }
+.kv dt { color: var(--muted); font-size: 14px; }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+details { margin-top: 0.75rem; }
+details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+details[open] summary { margin-bottom: 0.25rem; }
+
+/* ---- Verification checks ---------------------------------------------- */
+
+.check-list { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; gap: 0.45rem; }
+.check-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.check-list li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.check-list .value { font-size: 14px; color: var(--muted); }
+
+.field-label { display: block; font-weight: 600; font-size: 14px; margin: 1rem 0 0.4rem; }
+.field-label small { font-weight: 400; color: var(--muted); }
+
+.segmented { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.segmented label, .option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 14px;
+}
+.segmented label:has(input:checked), .option:has(input:checked) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+.segmented input, .option input { accent-color: var(--primary); margin: 0; }
+.options { display: grid; gap: 0.4rem; }
+.option .badge { margin-left: auto; }
+
+.area-links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.area-links a, .area-links strong {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.area-links a:hover { background: var(--surface-2); border-color: var(--primary); }
+.area-links strong { background: var(--surface-2); }
+
+.gate { text-align: center; padding-block: 2rem; }
+.gate .icon { font-size: 2.4rem; line-height: 1; }
+.gate h1 { margin: 0.6rem 0 0.3rem; font-size: 1.45rem; }
+.gate .actions { justify-content: center; }
+
+/* Raw JSON of the exchange: proofs are long unbroken base64url, so wrap. */
+.exchange { margin-top: 0.4rem; }
+.exchange .field-label { margin-bottom: 0; }
+details.packet {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
+  margin-top: 0.5rem;
+}
+details.packet summary { color: var(--text); font-weight: 600; }
+details.packet .hint { margin: 0.4rem 0 0; font-size: 13.5px; }
+details.packet pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.back { display: inline-block; margin-bottom: 1rem; font-size: 14px; }

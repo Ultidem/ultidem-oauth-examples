@@ -1,0 +1,26 @@
+{
+  "name": "ultidem-example-resource-server-node",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Verify Ultidem access tokens (ML-DSA-87) in a Node API with @ultidem/sdk",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@ultidem/sdk": "^1.0.1"
+  },
+  "author": "Ultidem LLC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ultidem/ultidem-oauth-examples.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ultidem/ultidem-oauth-examples/issues"
+  },
+  "homepage": "https://github.com/Ultidem/ultidem-oauth-examples#readme"
+}
