@@ -1453,14 +1453,35 @@ async function suiteFor(name, results) {
   const strictFailure = neutral + " " + retryHint;
   const strongLabel = "Over 18, from a passport or wallet licence";
   const privateValue = "private-age-only@example.com";
-  // The age widget fetches the saved result after each document loads.
+  // An expiry refresh from the previous page can finish after navigation.
+  // Keep only requests started since the last main-frame commit.
   async function withAgeResult(page, navigate) {
-    const [response] = await Promise.all([
-      page.waitForResponse(res => res.url() === appOrigin + "/age/result" && res.request().method() === "GET"),
-      navigate(),
-    ]);
-    expect(response.ok(), `GET /age/result: HTTP ${response.status()}`);
-    await response.json();
+    let onApp = false;
+    let request;
+    const committed = frame => {
+      if (frame !== page.mainFrame()) return;
+      onApp = new URL(frame.url()).origin === appOrigin;
+      request = undefined;
+    };
+    const isResult = req => onApp && req.url() === appOrigin + "/age/result" &&
+      req.method() === "GET" && req.frame() === page.mainFrame();
+    const remember = req => {
+      if (isResult(req)) request ??= req;
+    };
+    page.on("framenavigated", committed);
+    page.on("request", remember);
+    try {
+      await navigate();
+      // The widget may already have fetched the result before the load event.
+      const result = request ?? await page.waitForRequest(isResult);
+      const response = await result.response();
+      expect(response, "GET /age/result failed: " + result.failure()?.errorText);
+      expect(response.ok(), `GET /age/result: HTTP ${response.status()}`);
+      await response.json();
+    } finally {
+      page.off("request", remember);
+      page.off("framenavigated", committed);
+    }
   }
 
   const ageTest = (name, run) => check(name, async () => {
@@ -1552,7 +1573,8 @@ async function suiteFor(name, results) {
     const plan = await oidc("substantial", false, { lifetime: 4 });
     await show(strongLabel);
     deepStrictEqual((await result()).proof.exp, plan.expiresAt);
-    await until(() => now() >= plan.expiresAt, 5000);
+    await section.getByText(strongLabel, { exact: true }).waitFor({ state: "hidden", timeout: 8000 });
+    expect(now() >= plan.expiresAt, "age proof disappeared before expiry");
     await withAgeResult(page, () => page.reload());
     deepStrictEqual((await result()).proof, null);
     expect(!(await section.innerText()).includes(strongLabel), "expired proof shown");
