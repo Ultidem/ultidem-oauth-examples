@@ -6,3 +6,8 @@ gem "omniauth_openid_connect", "~> 0.9"
 # OmniAuth requires POST + CSRF token for the request phase; this gem wires
 # that into Rails' authenticity-token machinery.
 gem "omniauth-rails_csrf_protection", "~> 2.0"
+
+group :test do
+  gem "minitest", "~> 6.0"
+  gem "minitest-mock", "~> 5.27"
+end
